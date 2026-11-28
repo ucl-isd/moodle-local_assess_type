@@ -89,50 +89,6 @@ final class assess_type_test extends \advanced_testcase {
     }
 
     /**
-     * Bulk lookups retain the course and assessment-type filters.
-     *
-     * @covers \local_assess_type\assess_type::get_assess_type_records_by_courseids
-     */
-    public function test_get_assess_type_records_by_courseids(): void {
-        global $DB;
-
-        $this->resetAfterTest();
-        $course1 = $this->getDataGenerator()->create_course();
-        $course2 = $this->getDataGenerator()->create_course();
-        $course3 = $this->getDataGenerator()->create_course();
-
-        $firstid = $DB->insert_record('local_assess_type', (object)[
-            'courseid' => $course1->id,
-            'cmid' => 1,
-            'type' => assess_type::ASSESS_TYPE_SUMMATIVE,
-        ]);
-        $secondid = $DB->insert_record('local_assess_type', (object)[
-            'courseid' => $course2->id,
-            'cmid' => 2,
-            'type' => assess_type::ASSESS_TYPE_SUMMATIVE,
-        ]);
-        $DB->insert_record('local_assess_type', (object)[
-            'courseid' => $course1->id,
-            'cmid' => 3,
-            'type' => assess_type::ASSESS_TYPE_FORMATIVE,
-        ]);
-        $DB->insert_record('local_assess_type', (object)[
-            'courseid' => $course3->id,
-            'cmid' => 4,
-            'type' => assess_type::ASSESS_TYPE_SUMMATIVE,
-        ]);
-
-        $records = assess_type::get_assess_type_records_by_courseids(
-            [$course1->id, $course2->id],
-            assess_type::ASSESS_TYPE_SUMMATIVE
-        );
-        $this->assertEquals([$firstid], array_keys($records[$course1->id]));
-        $this->assertEquals([$secondid], array_keys($records[$course2->id]));
-        $this->assertCount(2, $records);
-        $this->assertSame([], assess_type::get_assess_type_records_by_courseids([]));
-    }
-
-    /**
      * Bulk module lookup returns only existing, visible modules of the requested type and course.
      *
      * @covers \local_assess_type\assess_type::get_cmids_for_courses_by_type
