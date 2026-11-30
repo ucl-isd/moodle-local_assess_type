@@ -87,4 +87,50 @@ final class assess_type_test extends \advanced_testcase {
             ],
         ];
     }
+
+    /**
+     * Bulk module lookup returns only existing, visible modules of the requested type and course.
+     *
+     * @covers \local_assess_type\assess_type::get_cmids_for_courses_by_type
+     */
+    public function test_get_cmids_for_courses_by_type(): void {
+        global $DB;
+
+        $this->resetAfterTest();
+        $course1 = $this->getDataGenerator()->create_course();
+        $course2 = $this->getDataGenerator()->create_course();
+        $assign1 = $this->getDataGenerator()->create_module('assign', ['course' => $course1->id]);
+        $assign2 = $this->getDataGenerator()->create_module('assign', ['course' => $course2->id]);
+        $hiddenassign = $this->getDataGenerator()->create_module('assign', ['course' => $course1->id]);
+        $formativeassign = $this->getDataGenerator()->create_module('assign', ['course' => $course1->id]);
+        $cm1 = get_coursemodule_from_instance('assign', $assign1->id, $course1->id);
+        $cm2 = get_coursemodule_from_instance('assign', $assign2->id, $course2->id);
+        $hiddencm = get_coursemodule_from_instance('assign', $hiddenassign->id, $course1->id);
+        $formativecm = get_coursemodule_from_instance('assign', $formativeassign->id, $course1->id);
+
+        assess_type::update_type($course1->id, assess_type::ASSESS_TYPE_SUMMATIVE, $cm1->id);
+        assess_type::update_type($course2->id, assess_type::ASSESS_TYPE_SUMMATIVE, $cm2->id);
+        assess_type::update_type($course1->id, assess_type::ASSESS_TYPE_SUMMATIVE, $hiddencm->id);
+        assess_type::update_type($course1->id, assess_type::ASSESS_TYPE_FORMATIVE, $formativecm->id);
+        $DB->set_field('course_modules', 'visible', 0, ['id' => $hiddencm->id]);
+        $DB->insert_record('local_assess_type', (object)[
+            'courseid' => $course1->id,
+            'cmid' => $cm2->id,
+            'type' => assess_type::ASSESS_TYPE_SUMMATIVE,
+        ]);
+        $DB->insert_record('local_assess_type', (object)[
+            'courseid' => $course1->id,
+            'cmid' => 999999999,
+            'type' => assess_type::ASSESS_TYPE_SUMMATIVE,
+        ]);
+
+        // Deliberately includes a duplicate course ID.
+        $records = assess_type::get_cmids_for_courses_by_type(
+            [$course1->id, $course2->id, $course1->id],
+            assess_type::ASSESS_TYPE_SUMMATIVE
+        );
+        $this->assertCount(2, $records);
+        $this->assertEqualsCanonicalizing([$cm1->id, $cm2->id], array_column($records, 'cmid'));
+        $this->assertSame([], assess_type::get_cmids_for_courses_by_type([], assess_type::ASSESS_TYPE_SUMMATIVE));
+    }
 }
